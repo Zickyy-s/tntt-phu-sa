@@ -6,7 +6,7 @@ const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 const day=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n),today=()=>ymd(new Date());
 const fd=s=>s?day(s).toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'numeric',year:'numeric'}):'',sd=s=>{const d=day(s);return d.getDate()+'/'+(d.getMonth()+1)};
-const NG=[['chien','Chiên con','4 đến 6 tuổi','#f394b6'],['au','Ấu nhi','7 đến 8 tuổi','#88d3a4'],['thieu','Thiếu nhi','9 đến 11 tuổi','#2b66c4','w'],['nghia','Nghĩa sĩ','12 đến 14 tuổi','#f8ca48'],['hiep','Hiệp sĩ','15 đến 18 tuổi','#84502d','w'],['tddt','Tông Đồ Đội Trưởng','','#84502d','w','#f8ca48'],['dt','Dự Trưởng','','#c93340','w']];
+const NG=[['chien','Chiên con','4 đến 6 tuổi','#f394b6'],['au','Ấu nhi','7 đến 8 tuổi','#88d3a4'],['thieu','Thiếu nhi','9 đến 11 tuổi','#2b66c4','w'],['nghia','Nghĩa sĩ','12 đến 14 tuổi','#f8ca48'],['hiep','Hiệp sĩ','15 đến 17 tuổi','#84502d','w'],['tddt','Tông Đồ Đội Trưởng','','#84502d','w','#f8ca48'],['dt','Dự Trưởng','','#c93340','w']];
 const rim=(n,w)=>n?.[5]?`;box-shadow:inset 0 0 0 ${w}px ${n[5]}`:'';
 const LOP=[['dcn','Đồng Cỏ Non',3,'chien'],['sc','Sơ Cấp',2,'au'],['cb','Căn Bản',3,'thieu'],['kt','Kinh Thánh',3,'nghia'],['vd','Vào Đời',3,'hiep']].flatMap(([k,n,c,g])=>Array.from({length:c},(_,i)=>[k+(i+1),n+' '+(i+1),g])).concat([['tddt','Tông Đồ Đội Trưởng','tddt'],['dt','Dự Trưởng','dt']]);
 const lop=k=>LOP.find(l=>l[0]===k),par=k=>lop(k)?.[2]||k,lname=s=>lop(s?.lop)?.[1]||'Chưa xếp lớp';
