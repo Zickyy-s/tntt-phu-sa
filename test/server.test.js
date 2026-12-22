@@ -76,7 +76,7 @@ test('học viên không thấy bài chưa duyệt, đáp án và dữ liệu b�
 test('tệp chỉ mở được khi có quyền', async () => {
   const up = (c, type, size = 9) => c.j('POST', 'files', { type, size, name: 'a.png' });
   assert.equal((await up(kid, 'image/svg+xml')).c, 415); assert.equal((await up(guest, 'image/png')).c, 401); assert.equal((await up(kid, 'image/png', 51e6)).c, 413);
-  const { id } = await up(kid, 'image/png'); await kid.sync({ t: 'prof', id: sid, v: { f: id } });
+  const { id } = await up(kid, 'image/png'); await kid.sync({ t: 'prof', id: sid, v: { f: id, sex: 'Nữ' } }); assert.equal((await kid.st()).prof[sid].sex, 'Nữ'); await kid.sync({ t: 'prof', id: sid, v: { f: id, sex: '<b>' } }); assert.equal((await kid.st()).prof[sid].sex, undefined);
   assert.equal((await teach.j('GET', 'file?id=' + id)).url, 'https://kho/' + id); assert.equal((await guest.j('GET', 'file?id=' + id)).c, 404);
   const other = new C; await other.login(cred[1][0], cred[1][1]); assert.equal((await other.j('GET', 'file?id=' + id)).c, 404);
 });

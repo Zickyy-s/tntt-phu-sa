@@ -33,7 +33,7 @@ export const CLEAN = {
   events: x => ({ title: str(x.title), cls: cls(x.cls), date: dt(x.date) || today(), time: /^\d\d:\d\d$/.test(x.time) ? x.time : '', place: str(x.place), desc: str(x.desc, 5000), fs: tep(x.fs, 10) }),
   posts: x => ({ title: str(x.title), cat: pick(x.cat, ['Thông báo', 'Hoạt động', 'Kết quả', 'Suy niệm']), text: str(x.text, 10000), f: id(x.f), pin: x.pin === '1' ? '1' : '', date: dt(x.date) || today() }),
 };
-export const PROF = { f: id, dob: dt, bap: dt, com: dt, conf: dt, oVao: dt, oDoi: dt, oDu: dt, oHuynh: dt, oath: dt, saint: v => str(v, 60), name: v => str(v, 100), feast: v => str(v, 100), phone: v => str(v, 30), parent: v => str(v, 100), duty: v => str(v), addr: v => str(v), hobby: v => str(v, 500), note: v => str(v, 3000) };
+export const PROF = { f: id, sex: v => ['Nam', 'Nữ'].includes(v) ? v : '', dob: dt, bap: dt, com: dt, conf: dt, oVao: dt, oDoi: dt, oDu: dt, oHuynh: dt, oath: dt, saint: v => str(v, 60), name: v => str(v, 100), feast: v => str(v, 100), phone: v => str(v, 30), parent: v => str(v, 100), duty: v => str(v), addr: v => str(v), hobby: v => str(v, 500), note: v => str(v, 3000) };
 export const prof = x => Object.fromEntries(Object.entries(PROF).map(([k, f]) => [k, f(x?.[k])]).filter(e => e[1]));
 export const score = v => typeof v === 'number' && v >= 0 && v <= 10 ? v : null;
 export const cleanSub = (x, t) => t?.type === 'quiz' ? { ans: (Array.isArray(x.ans) ? x.ans : []).slice(0, 200).map(k => pick(k, ['', 'a', 'b', 'c', 'd'])), right: Number.isInteger(x.right) ? x.right : 0, score: score(x.score) ?? 0, at: dt(x.at) || today() }
