@@ -145,6 +145,7 @@ export function createApp({ sql, store, origins }) {
     async 'POST files'(x) {
       const b = await body(x.req, 1e4), { S } = await snap(), a = live(world(S), await accOf(sql, x.t)); need(a, !a?.must); const type = str(b.type, 120).split(';')[0].toLowerCase(), size = Number(b.size);
       if (!TYPES.test(type)) throw new Err(415, 'Chỉ nhận hình (JPG, PNG, GIF, WebP), âm thanh, video, PDF, Word, PowerPoint và Excel.'); if (!Number.isInteger(size) || size < 1 || size > MAXFILE) throw new Err(413, 'Tệp quá lớn. Tối đa 50 MB. Với video dài, hãy dán liên kết YouTube.');
+      if (a.role === 'hv' && !type.startsWith('image/')) throw new Err(403, 'Học viên chỉ gửi được ảnh. Em hãy chụp bài làm rồi gửi ảnh.');
       const [d] = await sql`select coalesce(sum(size) filter (where by = ${a.id} and at > now() - interval '1 day'), 0)::float8 mine, coalesce(sum(size), 0)::float8 total from app.files`;
       if (a.role === 'hv' && d.mine + size > 100e6) throw new Err(429, 'Hôm nay em đã gửi quá nhiều tệp.'); if (d.total + size > 950e6) throw new Err(507, 'Kho tệp đã đầy. Hãy báo quản trị viên xoá bớt bài có tệp lớn.');
       const id = crypto.randomBytes(16).toString('hex'); await sql`insert into app.files (id, name, type, size, by) values (${id}, ${str(b.name, 150)}, ${type}, ${size}, ${a.id})`; return { id, url: await store.upload(id) };

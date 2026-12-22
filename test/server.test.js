@@ -83,10 +83,11 @@ test('tệp chỉ mở được khi có quyền', async () => {
 test('bài tự luận nộp nhiều tệp, giáo lý viên mở được', async () => {
   const up = async (c, type, name) => (await c.j('POST', 'files', { type, size: 9, name })).id, pdf = 'application/pdf';
   assert.equal((await kid.j('POST', 'files', { type: 'text/html', size: 9, name: 'a.html' })).c, 415);
-  for (const k of ['wordprocessingml.document', 'presentationml.presentation', 'spreadsheetml.sheet']) assert.ok(await up(kid, 'application/vnd.openxmlformats-officedocument.' + k, 'a'), k);
+  for (const k of ['wordprocessingml.document', 'presentationml.presentation', 'spreadsheetml.sheet']) { const t = 'application/vnd.openxmlformats-officedocument.' + k; assert.ok(await up(teach, t, 'a'), k); assert.equal((await kid.j('POST', 'files', { type: t, size: 9, name: 'a' })).c, 403); }
+  for (const t of [pdf, 'video/mp4', 'audio/mpeg']) assert.equal((await kid.j('POST', 'files', { type: t, size: 9, name: 'a' })).c, 403, t);
   const de = await up(root, pdf, 'De bai.pdf'); await root.sync({ t: 'set', c: 'tasks', id: 'e2', v: { type: 'essay', title: 'E2', cls: '', due: '2030-01-01', desc: 'x', fs: [{ f: de }, { f: '' }] } });
   assert.equal((await kid.j('GET', 'file?id=' + de)).name, 'De bai.pdf'); assert.equal((await guest.j('GET', 'file?id=' + de)).c, 404);
-  const ids = []; for (let i = 0; i < 7; i++) ids.push(await up(kid, pdf, i + '.pdf')); await kid.sync({ t: 'map', c: 'subs', a: 'e2', b: sid, v: { text: '', fs: ids.map(f => ({ f })) } });
+  const ids = []; for (let i = 0; i < 7; i++) ids.push(await up(kid, 'image/jpeg', i + '.jpg')); await kid.sync({ t: 'map', c: 'subs', a: 'e2', b: sid, v: { text: '', fs: ids.map(f => ({ f })) } });
   const s = (await teach.st()).subs.e2[sid]; assert.equal(s.fs.length, 5); assert.equal((await teach.j('GET', 'file?id=' + ids[0])).c, 200); assert.equal((await teach.j('GET', 'file?id=' + ids[6])).c, 404);
   await teach.sync({ t: 'map', c: 'subs', a: 'e2', b: sid, v: { score: 8, note: '' } }); assert.equal((await teach.st()).subs.e2[sid].fs.length, 5, 'chấm điểm không làm mất tệp');
 });
