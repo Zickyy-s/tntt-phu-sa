@@ -97,6 +97,18 @@ test('ảnh của sự kiện: khách xem được, lớp khác không sửa đ�
   assert.equal((await guest.j('GET', 'file?id=' + id)).type, 'image/jpeg'); assert.equal((await teach.sync({ t: 'set', c: 'events', id: 'ev1', v: { title: 'x', cls: '' } })).denied, 1);
   assert.equal((await teach.sync({ t: 'set', c: 'students', id: 'sm1', v: { name: 'Em Mới', lop: 'cb1' } }, { t: 'set', c: 'students', id: 'sm2', v: { name: 'Em Khác', lop: 'kt1' } })).denied, 1); await root.sync({ t: 'del', c: 'students', id: 'sm1' });
 });
+test('sự kiện đặc biệt cần duyệt đăng ký', async () => {
+  const ev = (id, ap) => ({ t: 'set', c: 'events', id, v: { title: id, cls: '', date: '2030-01-01', time: '07:00', place: 'S', ap } }), ok = (e, s, v) => ({ t: 'map', c: 'oks', a: e, b: s, v }), reg = (id, on = true) => ({ t: 'reg', id, on });
+  await root.sync(ev('ap1', '1'), ev('ap2', '')); const two = new C; await two.login(cred[1][0], cred[1][1]);
+  assert.equal((await teach.sync(ok('ap1', sid, 'ok'))).denied, 1, 'chưa đăng ký thì chưa duyệt được');
+  assert.ok(!(await kid.sync(reg('ap1'), reg('ap2'))).denied); await two.sync(reg('ap1'));
+  assert.equal((await kid.sync(ok('ap1', sid, 'ok'))).denied, 1, 'học viên không tự duyệt'); assert.equal((await teach.sync(ok('ap2', sid, 'ok'))).denied, 1, 'sự kiện thường không cần duyệt');
+  assert.equal((await teach.sync(ok('ap1', sid2, 'ok'))).denied, 1, 'không duyệt em lớp khác'); assert.ok(!(await teach.sync(ok('ap1', sid, 'ok'))).denied);
+  assert.equal((await kid.st()).oks.ap1[sid], 'ok'); assert.deepEqual((await two.st()).oks, {}); assert.deepEqual((await guest.st()).oks, {});
+  await kid.sync(reg('ap1', false), reg('ap1')); assert.deepEqual((await kid.st()).oks, {}, 'huỷ rồi đăng ký lại thì phải duyệt lại');
+  await teach.sync(ok('ap1', sid, 'no')); assert.equal((await kid.sync(reg('ap1', false))).denied, 1); assert.ok(!(await root.sync(ok('ap1', sid2, 'ok'))).denied);
+  await root.sync({ t: 'del', c: 'events', id: 'ap1' }, { t: 'del', c: 'events', id: 'ap2' });
+});
 test('chỉ trang của giáo xứ gọi được từ trình duyệt; dữ liệu lạ bị từ chối', async () => {
   assert.equal((await guest.f('GET', 'state', undefined, { origin: WEB })).headers.get('access-control-allow-origin'), WEB);
   assert.equal((await guest.f('GET', 'state', undefined, { origin: 'https://xau.example' })).headers.get('access-control-allow-origin'), null);

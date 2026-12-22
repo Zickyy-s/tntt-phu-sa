@@ -1,7 +1,7 @@
 // Luật của trang: ai xem được gì, ai sửa được gì. Không gọi mạng, không đụng cơ sở dữ liệu.
 export const DAY = 864e5;
 export const today = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10); // giờ Việt Nam
-export const LISTS = ['students', 'lessons', 'tasks', 'games', 'events', 'posts'], MAPS = ['att', 'subs', 'plays', 'prog'];
+export const LISTS = ['students', 'lessons', 'tasks', 'games', 'events', 'posts'], MAPS = ['att', 'subs', 'plays', 'prog', 'oks']; // oks: kết quả duyệt đăng ký sự kiện
 export const KEYS = [...LISTS, ...MAPS, 'prof', 'regs', 'acc', 'cfg'];
 export const blank = k => k === 'acc' || LISTS.includes(k) ? [] : k === 'cfg' ? { review: true } : {};
 export const LOP = [['dcn', 3, 'chien'], ['sc', 2, 'au'], ['cb', 3, 'thieu'], ['kt', 3, 'nghia'], ['vd', 3, 'hiep']].flatMap(([k, n, g]) => Array.from({ length: n }, (_, i) => [k + (i + 1), g])).concat([['tddt', 'tddt'], ['dt', 'dt']]);
@@ -30,7 +30,7 @@ export const CLEAN = {
   lessons: x => ({ title: str(x.title), cls: cls(x.cls), parts: arr(x.parts, p => ({ h: str(p.h), t: str(p.t, 20000), f: id(p.f), u: link(p.u) }), 60) }),
   tasks: x => ({ type: pick(x.type, ['quiz', 'essay']), title: str(x.title), cls: cls(x.cls), due: dt(x.due) || today(), desc: str(x.desc, 10000), fs: tep(x.fs), qs: arr(x.qs, Q), pubs: x.pubs ? pubs(x.pubs) : pubs(Object.fromEntries(['', ...LK].map(l => [l, !!x.pub]))) }),
   games: x => ({ type: pick(x.type, ['race', 'mem', 'word']), title: str(x.title), cls: cls(x.cls), sec: pick(x.sec, ['20', '10', '30', '60', '90']), mix: x.mix === '1' ? '1' : '', qs: arr(x.qs, Q), ps: arr(x.ps, p => ({ a: str(p.a), b: str(p.b) })) }),
-  events: x => ({ title: str(x.title), cls: cls(x.cls), date: dt(x.date) || today(), time: /^\d\d:\d\d$/.test(x.time) ? x.time : '', place: str(x.place), desc: str(x.desc, 5000), fs: tep(x.fs, 10) }),
+  events: x => ({ title: str(x.title), cls: cls(x.cls), date: dt(x.date) || today(), time: /^\d\d:\d\d$/.test(x.time) ? x.time : '', place: str(x.place), desc: str(x.desc, 5000), ap: x.ap === '1' ? '1' : '', fs: tep(x.fs, 10) }),
   posts: x => ({ title: str(x.title), cat: pick(x.cat, ['Thông báo', 'Hoạt động', 'Kết quả', 'Suy niệm']), text: str(x.text, 10000), f: id(x.f), pin: x.pin === '1' ? '1' : '', date: dt(x.date) || today() }),
 };
 export const PROF = { f: id, sex: v => ['Nam', 'Nữ'].includes(v) ? v : '', dob: dt, bap: dt, com: dt, conf: dt, oVao: dt, oDoi: dt, oDu: dt, oHuynh: dt, oath: dt, saint: v => str(v, 60), name: v => str(v, 100), feast: v => str(v, 100), phone: v => str(v, 30), parent: v => str(v, 100), duty: v => str(v), addr: v => str(v), hobby: v => str(v, 500), note: v => str(v, 3000) };
@@ -53,12 +53,13 @@ export function world(S) {
     att: (k, s, v) => ATT.test(k) && okId(s) && STT.includes(v) ? v : undefined,
     prog: (s, l, v) => okId(s) && okId(l) && Array.isArray(v) ? [...new Set(v.filter(n => Number.isInteger(n) && n >= 0 && n < 100))] : undefined,
     plays: (g, s, v) => okId(g) && okId(s) && Number.isFinite(v) && v >= 0 && v <= 400000 ? Math.round(v) : undefined,
+    oks: (e, s, v) => okId(e) && okId(s) && ['ok', 'no'].includes(v) ? v : undefined,
     subs: (t, s, v) => okId(t) && okId(s) && v && typeof v === 'object' ? cleanSub(v, S.tasks.find(x => x.id === t)) : undefined,
   };
 
   /* mỗi người chỉ nhận phần dữ liệu được phép xem */
   function view(a) {
-    const base = { ...Object.fromEntries(LISTS.map(k => [k, []])), att: {}, subs: {}, plays: {}, prog: {}, prof: {}, regs: {}, acc: [], top: {}, review: S.cfg.review !== false };
+    const base = { ...Object.fromEntries(LISTS.map(k => [k, []])), att: {}, subs: {}, plays: {}, prog: {}, oks: {}, prof: {}, regs: {}, acc: [], top: {}, review: S.cfg.review !== false };
     const pubAcc = x => ({ id: x.id, role: x.role, name: x.name, sid: x.sid, lops: x.lops, admin: x.admin, root: x.root });
     if (a?.must) return { ...base, acc: [{ ...pubAcc(a), must: true }], students: a.sid ? [stu(a.sid)] : [], prof: { [a.id]: S.prof[a.id] || {} } };
     const hide = n => Array(n).fill(null);
@@ -69,13 +70,13 @@ export function world(S) {
       v.tasks = S.tasks.filter(x => forMe(s, x)).map(t => t.type === 'quiz' && !sub(t.id) ? { ...t, qs: t.qs.map(({ k, ...q }) => q) } : t);
       for (const t of v.tasks) { const x = sub(t.id); if (x) { const { score: sc, note, ...r } = x; v.subs[t.id] = { [me]: t.type === 'quiz' || isPub(t, s.lop) ? { ...x, ...(sc != null ? { graded: true } : {}) } : { ...r, ...(sc != null ? { graded: true } : {}) } }; } }
       for (const [k, m] of Object.entries(S.att)) if (m[me]) v.att[k] = { [me]: m[me] };
-      for (const e of v.events) { const r = S.regs[e.id] || [], on = r.includes(me); v.regs[e.id] = [...(on ? [me] : []), ...hide(r.length - on)]; }
+      for (const e of v.events) { const r = S.regs[e.id] || [], on = r.includes(me); v.regs[e.id] = [...(on ? [me] : []), ...hide(r.length - on)]; const k = S.oks[e.id]?.[me]; if (on && k) v.oks[e.id] = { [me]: k }; }
       for (const g of v.games) { const m = S.plays[g.id] || {}; if (m[me] != null) v.plays[g.id] = { [me]: m[me] }; if (g.type === 'race') v.top[g.id] = Object.entries(m).map(([i, n]) => [stu(i), n]).filter(x => x[0] && x[0].lop === s.lop).map(([x, n]) => ({ n: `${x.saint} ${x.name}`.trim(), s: n })).sort((x, y) => y.s - x.s).slice(0, 5); }
       return v;
     }
     const all = adm(a), ok = new Set(S.students.filter(s => vis(a, s)).map(s => s.id)), see = x => !x.wait || all || x.by === a.id;
     const inner = m => Object.fromEntries(Object.entries(m).map(([k, o]) => [k, Object.fromEntries(Object.entries(o).filter(([i]) => ok.has(i)))]));
-    const v = { ...base, students: S.students.filter(s => ok.has(s.id)), lessons: S.lessons.filter(see), posts: S.posts.filter(see), tasks: S.tasks, games: S.games, events: S.events, att: inner(S.att), subs: inner(S.subs), plays: inner(S.plays), prog: Object.fromEntries(Object.entries(S.prog).filter(([i]) => ok.has(i))) };
+    const v = { ...base, students: S.students.filter(s => ok.has(s.id)), lessons: S.lessons.filter(see), posts: S.posts.filter(see), tasks: S.tasks, games: S.games, events: S.events, att: inner(S.att), subs: inner(S.subs), plays: inner(S.plays), oks: inner(S.oks), prog: Object.fromEntries(Object.entries(S.prog).filter(([i]) => ok.has(i))) };
     for (const e of S.events) { const r = S.regs[e.id] || []; v.regs[e.id] = r.map(i => ok.has(i) ? i : null); }
     const list = S.acc.filter(x => !x.gone);
     v.acc = all ? list.map(x => ({ ...pubAcc(x), off: x.off, ask: x.ask })) : list.filter(gv).map(pubAcc);
@@ -114,11 +115,12 @@ export function world(S) {
     if (o.t === 'map' && MAPS.includes(o.c)) {
       const { c, a: k, b, v } = o; if (typeof k !== 'string' || typeof b !== 'string' || BAD.has(k) || BAD.has(b)) return no;
       const sid = c === 'prog' ? k : b, mine = a.role === 'hv' && a.sid === sid; let n = null;
-      if (v == null) { if (!(all || (c === 'att' && vis(a, stu(sid))))) return no; }
+      if (v == null) { if (!(all || ((c === 'att' || c === 'oks') && vis(a, stu(sid))))) return no; }
       else {
         if (!stu(sid)) return no;
         n = MAPV[c](k, b, v); if (n === undefined) return no;
         if (c === 'att') { if (!vis(a, stu(sid))) return no; }
+        else if (c === 'oks') { if (!vis(a, stu(sid)) || !S.events.find(e => e.id === k)?.ap || !(S.regs[k] || []).includes(sid)) return no; }
         else if (c === 'subs') {
           const t = S.tasks.find(t => t.id === k), old = S.subs[k]?.[b]; if (!t) return no;
           if (mine) { if (t.type !== 'essay' || !forMe(stu(sid), t) || old?.score != null) return no; n = { text: n.text, f: n.f, fs: n.fs, at: today() }; }
@@ -131,7 +133,7 @@ export function world(S) {
       return c;
     }
     if (o.t === 'prof' && okProf(o.id)) { if (!(o.id === (gv(a) ? a.id : a.sid) || (gv(a) && vis(a, stu(o.id))) || all)) return no; const t = acct(o.id); if (all && t && t.id !== a.id && !can(a, t)) return no; if (o.v) S.prof[o.id] = prof(o.v); else if (all) delete S.prof[o.id]; else return no; return 'prof'; }
-    if (o.t === 'reg') { const e = S.events.find(e => e.id === o.id); if (a.role !== 'hv' || !e || !forMe(stu(a.sid), e) || e.date < today()) return no; const r = (S.regs[e.id] || []).filter(x => x !== a.sid); if (o.on) r.push(a.sid); S.regs[e.id] = r; return 'regs'; }
+    if (o.t === 'reg') { const e = S.events.find(e => e.id === o.id); if (a.role !== 'hv' || !e || !forMe(stu(a.sid), e) || e.date < today() || (e.ap && S.oks[e.id]?.[a.sid] === 'no')) return no; const r = (S.regs[e.id] || []).filter(x => x !== a.sid); if (o.on) r.push(a.sid); else if (S.oks[e.id]) delete S.oks[e.id][a.sid]; S.regs[e.id] = r; return ['regs', 'oks']; }
     if (o.t === 'regs') { if (!all || !okId(o.id)) return no; const r = arr2(o.v).filter(okId); if (r.length) S.regs[o.id] = r; else delete S.regs[o.id]; return 'regs'; }
     if (o.t === 'acc') {
       const t = S.acc.find(x => x.id === o.id); if (!t || !can(a, t)) return no;

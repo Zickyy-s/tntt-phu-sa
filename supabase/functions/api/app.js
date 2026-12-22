@@ -55,7 +55,7 @@ export function createApp({ sql, store, origins }) {
     await tx`delete from app.sessions where exp < now()`; await tx`delete from app.fails where until < now()`;
     S.acc = S.acc.filter(a => !a.gone || a.gone > Date.now() - 7 * DAY);
     const ids = new Set([...S.students.map(s => s.id), ...S.acc.flatMap(a => [a.id, a.sid])]);
-    for (const c of ['att', 'subs', 'plays']) for (const k in S[c]) { for (const i in S[c][k]) if (!ids.has(i)) delete S[c][k][i]; if (!Object.keys(S[c][k]).length) delete S[c][k]; }
+    for (const c of ['att', 'subs', 'plays', 'oks']) for (const k in S[c]) { for (const i in S[c][k]) if (!ids.has(i)) delete S[c][k][i]; if (!Object.keys(S[c][k]).length) delete S[c][k]; }
     for (const c of ['prog', 'prof']) for (const i in S[c]) if (!ids.has(i)) delete S[c][i];
     for (const e in S.regs) S.regs[e] = S.regs[e].filter(i => ids.has(i));
     const u = used(S), dead = (await tx`select id from app.files where at < now() - interval '7 days'`).map(f => f.id).filter(i => !u.has(i)).slice(0, 500);
