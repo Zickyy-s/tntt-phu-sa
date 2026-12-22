@@ -1,0 +1,13 @@
+{
+  "name": "tntt-phu-sa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Trang giáo lý và sinh hoạt Thiếu Nhi Thánh Thể giáo xứ Phù Sa",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "dat-lai-admin": "node server.js dat-lai-admin"
+  }
+}

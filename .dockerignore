@@ -1,0 +1,6 @@
+data
+.git
+test
+*.json.bak
+*sao-luu*.json
+.env
