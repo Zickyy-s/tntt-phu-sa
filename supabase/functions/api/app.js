@@ -1,4 +1,5 @@
 // Xử lý yêu cầu: đăng nhập, đồng bộ, tài khoản, tệp, sao lưu. Chạy trên Supabase Edge Functions.
+import { Buffer } from 'node:buffer';
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import { DAY, KEYS, LISTS, LK, MAPS, CLEAN, UID, adm, arr2, blank, can, forMe, gv, okId, okProf, par, pick, prof, str, today, used, world } from './luat.js';
