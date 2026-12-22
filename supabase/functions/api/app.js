@@ -22,7 +22,7 @@ class Err extends Error { constructor(c, m) { super(m); this.code = c; } }
 // Có điều kiện nào không phải đúng tuyệt đối (kể cả undefined) thì từ chối.
 const need = (a, ...ok) => { if (!a) throw new Err(401, 'Bạn cần đăng nhập.'); if (!ok.every(x => x === true)) throw new Err(403, 'Bạn không có quyền làm việc này.'); return a; };
 const TTL = 7 * DAY, CHUNK = 15, MAXFILE = 50e6;
-const TYPES = /^(image\/(jpeg|png|gif|webp)|audio\/(mpeg|mp4|x-m4a|aac|ogg|wav|x-wav|webm)|video\/(mp4|webm|quicktime|ogg))$/;
+const TYPES = /^(image\/(jpeg|png|gif|webp)|audio\/(mpeg|mp4|x-m4a|aac|ogg|wav|x-wav|webm)|video\/(mp4|webm|quicktime|ogg)|application\/(pdf|msword|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|presentationml\.presentation|spreadsheetml\.sheet)))$/;
 
 /* sql: thư viện postgres; store: { upload(id), open(id), remove(ids) }; origins: các địa chỉ trang được phép gọi */
 export function createApp({ sql, store, origins }) {
@@ -143,15 +143,15 @@ export function createApp({ sql, store, origins }) {
       });
     },
     async 'POST files'(x) {
-      const b = await body(x.req, 1e4), { S } = await snap(), a = live(world(S), await accOf(sql, x.t)); need(a, !a?.must); const type = str(b.type, 60).split(';')[0].toLowerCase(), size = Number(b.size);
-      if (!TYPES.test(type)) throw new Err(415, 'Chỉ nhận hình (JPG, PNG, GIF, WebP), âm thanh và video.'); if (!Number.isInteger(size) || size < 1 || size > MAXFILE) throw new Err(413, 'Tệp quá lớn. Tối đa 50 MB. Với video dài, hãy dán liên kết YouTube.');
+      const b = await body(x.req, 1e4), { S } = await snap(), a = live(world(S), await accOf(sql, x.t)); need(a, !a?.must); const type = str(b.type, 120).split(';')[0].toLowerCase(), size = Number(b.size);
+      if (!TYPES.test(type)) throw new Err(415, 'Chỉ nhận hình (JPG, PNG, GIF, WebP), âm thanh, video, PDF, Word, PowerPoint và Excel.'); if (!Number.isInteger(size) || size < 1 || size > MAXFILE) throw new Err(413, 'Tệp quá lớn. Tối đa 50 MB. Với video dài, hãy dán liên kết YouTube.');
       const [d] = await sql`select coalesce(sum(size) filter (where by = ${a.id} and at > now() - interval '1 day'), 0)::float8 mine, coalesce(sum(size), 0)::float8 total from app.files`;
       if (a.role === 'hv' && d.mine + size > 100e6) throw new Err(429, 'Hôm nay em đã gửi quá nhiều tệp.'); if (d.total + size > 950e6) throw new Err(507, 'Kho tệp đã đầy. Hãy báo quản trị viên xoá bớt bài có tệp lớn.');
       const id = crypto.randomBytes(16).toString('hex'); await sql`insert into app.files (id, name, type, size, by) values (${id}, ${str(b.name, 150)}, ${type}, ${size}, ${a.id})`; return { id, url: await store.upload(id) };
     },
     async 'GET file'(x) {
-      const i = x.u.searchParams.get('id'), { S } = await snap(), W = world(S), a = live(W, await accOf(sql, x.t)), f = okId(i) && (await sql`select type, by from app.files where id = ${i}`)[0];
-      if (!f || !(f.by === a?.id || used(W.view(a)).has(i))) throw new Err(404, 'Không tìm thấy tệp.'); return { type: f.type, url: await store.open(i) };
+      const i = x.u.searchParams.get('id'), { S } = await snap(), W = world(S), a = live(W, await accOf(sql, x.t)), f = okId(i) && (await sql`select type, by, name from app.files where id = ${i}`)[0];
+      if (!f || !(f.by === a?.id || used(W.view(a)).has(i))) throw new Err(404, 'Không tìm thấy tệp.'); return { type: f.type, name: f.name, url: await store.open(i) };
     },
     async 'GET backup'(x) {
       const st = await write(async c => { const a = await me(c, x); need(a, a?.root === true, !a?.must); c.S.cfg.bk = today(); c.dirty.add('cfg'); const S = c.S; return { ...Object.fromEntries(KEYS.filter(k => k !== 'cfg').map(k => [k, k === 'acc' ? S.acc.filter(y => !y.gone) : S[k]])), review: S.cfg.review }; });

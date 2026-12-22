@@ -24,10 +24,11 @@ export const arr = (v, f, n = 200) => Array.isArray(v) ? v.slice(0, n).filter(x 
 export const link = v => /^https:\/\/[^\s"'<>]+$/.test(v || '') ? str(v, 500) : '';
 export const Q = q => ({ q: str(q.q, 500), f: id(q.f), a: str(q.a), b: str(q.b), c: str(q.c), d: str(q.d), k: pick(q.k, ['a', 'b', 'c', 'd']) });
 export const pubs = p => { const o = {}; for (const l of ['', ...LK]) o[l] = !!p?.[l]; return o; };
+const tep = v => arr(v, y => ({ f: id(y.f) }), 5).filter(y => y.f); // tối đa 5 tệp đính kèm
 export const CLEAN = {
   students: x => { const l = LK.includes(x.lop) ? x.lop : ''; return { saint: str(x.saint, 60), name: str(x.name, 100), lop: l, cls: l ? par(l) : '' }; },
   lessons: x => ({ title: str(x.title), cls: cls(x.cls), parts: arr(x.parts, p => ({ h: str(p.h), t: str(p.t, 20000), f: id(p.f), u: link(p.u) }), 60) }),
-  tasks: x => ({ type: pick(x.type, ['quiz', 'essay']), title: str(x.title), cls: cls(x.cls), due: dt(x.due) || today(), desc: str(x.desc, 10000), qs: arr(x.qs, Q), pubs: x.pubs ? pubs(x.pubs) : pubs(Object.fromEntries(['', ...LK].map(l => [l, !!x.pub]))) }),
+  tasks: x => ({ type: pick(x.type, ['quiz', 'essay']), title: str(x.title), cls: cls(x.cls), due: dt(x.due) || today(), desc: str(x.desc, 10000), fs: tep(x.fs), qs: arr(x.qs, Q), pubs: x.pubs ? pubs(x.pubs) : pubs(Object.fromEntries(['', ...LK].map(l => [l, !!x.pub]))) }),
   games: x => ({ type: pick(x.type, ['race', 'mem', 'word']), title: str(x.title), cls: cls(x.cls), sec: pick(x.sec, ['20', '10', '30', '60', '90']), mix: x.mix === '1' ? '1' : '', qs: arr(x.qs, Q), ps: arr(x.ps, p => ({ a: str(p.a), b: str(p.b) })) }),
   events: x => ({ title: str(x.title), cls: cls(x.cls), date: dt(x.date) || today(), time: /^\d\d:\d\d$/.test(x.time) ? x.time : '', place: str(x.place), desc: str(x.desc, 5000) }),
   posts: x => ({ title: str(x.title), cat: pick(x.cat, ['Thông báo', 'Hoạt động', 'Kết quả', 'Suy niệm']), text: str(x.text, 10000), f: id(x.f), pin: x.pin === '1' ? '1' : '', date: dt(x.date) || today() }),
@@ -36,7 +37,7 @@ export const PROF = { f: id, dob: dt, bap: dt, com: dt, conf: dt, oVao: dt, oDoi
 export const prof = x => Object.fromEntries(Object.entries(PROF).map(([k, f]) => [k, f(x?.[k])]).filter(e => e[1]));
 export const score = v => typeof v === 'number' && v >= 0 && v <= 10 ? v : null;
 export const cleanSub = (x, t) => t?.type === 'quiz' ? { ans: (Array.isArray(x.ans) ? x.ans : []).slice(0, 200).map(k => pick(k, ['', 'a', 'b', 'c', 'd'])), right: Number.isInteger(x.right) ? x.right : 0, score: score(x.score) ?? 0, at: dt(x.at) || today() }
-  : { text: str(x.text, 20000), f: id(x.f), at: dt(x.at) || today(), ...(score(x.score) != null ? { score: x.score, note: str(x.note, 1000) } : {}) };
+  : { text: str(x.text, 20000), f: id(x.f), fs: tep(x.fs), at: dt(x.at) || today(), ...(score(x.score) != null ? { score: x.score, note: str(x.note, 1000) } : {}) };
 export const ATT = /^\d{4}-\d\d-\d\d\|(Giáo lý|Thánh lễ|Sinh hoạt)$/, STT = ['co', 'tre', 'phep', 'vang'];
 export const arr2 = v => Array.isArray(v) ? v.slice(0, 5000) : [];
 export const okProf = i => typeof i === 'string' && /^[\w.-]{1,40}$/.test(i) && !BAD.has(i);
@@ -120,7 +121,7 @@ export function world(S) {
         if (c === 'att') { if (!vis(a, stu(sid))) return no; }
         else if (c === 'subs') {
           const t = S.tasks.find(t => t.id === k), old = S.subs[k]?.[b]; if (!t) return no;
-          if (mine) { if (t.type !== 'essay' || !forMe(stu(sid), t) || old?.score != null) return no; n = { text: n.text, f: n.f, at: today() }; }
+          if (mine) { if (t.type !== 'essay' || !forMe(stu(sid), t) || old?.score != null) return no; n = { text: n.text, f: n.f, fs: n.fs, at: today() }; }
           else if (vis(a, stu(sid)) && old && t.type === 'essay') { n = { ...old }; if (score(v.score) != null) { n.score = v.score; n.note = str(v.note, 1000); } else { delete n.score; delete n.note; } }
           else if (!all) return no;
         } else if (c === 'plays') { const g = S.games.find(g => g.id === k), old = S.plays[k]?.[b]; if (!all && !(mine && g && forMe(stu(sid), g))) return no; if (mine && old != null && (g.type === 'mem' ? n >= old : n <= old)) return c; }
