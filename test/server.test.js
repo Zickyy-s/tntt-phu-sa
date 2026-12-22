@@ -1,28 +1,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import EmbeddedPostgres from 'embedded-postgres';
+import postgres from 'postgres';
+import { createApp } from '../supabase/functions/api/app.js';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tntt-')), PORT = 4300 + (process.pid % 500), U = `http://127.0.0.1:${PORT}`, ADMIN = 'Thu-nghiem-2026!';
-let p;
-const boot = async () => { p = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT, DATA_DIR: dir, ADMIN_PASSWORD: ADMIN }, stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise(r => p.stdout.on('data', d => String(d).includes('đang chạy') && r())); };
-const halt = () => new Promise(r => { p.on('exit', r); p.kill(); });
+const PORT = 5600 + (process.pid % 300), WEB = 'https://trang.example';
+const pg = new EmbeddedPostgres({ databaseDir: path.join(os.tmpdir(), 'tntt-pg-' + process.pid), port: PORT, user: 'postgres', password: 'x', persistent: false, createPostgresUser: true, onLog() { }, onError() { } });
+let sql, app, ADMIN = 'Thu-nghiem-2026!', tmp;
+const kho = new Set(), store = { upload: async i => (kho.add(i), 'https://kho/up/' + i), open: async i => 'https://kho/' + i, remove: async l => l.forEach(i => kho.delete(i)) };
+const boot = () => { app = createApp({ sql, store, origins: [WEB] }); };
 class C {
-  ck = '';
-  async f(m, u, b, h = {}) { const r = await fetch(U + u, { method: m, headers: { 'x-tntt': '1', cookie: this.ck, ...h }, body: b === undefined ? undefined : typeof b === 'object' && !(b instanceof Uint8Array) ? JSON.stringify(b) : b }); const c = r.headers.get('set-cookie'); if (c) this.ck = c.split(';')[0]; return r; }
-  async j(m, u, b) { const r = await this.f(m, '/api/' + u, b); return { c: r.status, ...(r.status === 204 ? {} : await r.json()) }; }
-  login(id, pw) { return this.j('POST', 'login', { id, pw }); }
+  tk = '';
+  f(m, u, b, h = {}) { return app(new Request('https://api/functions/v1/api/' + u, { method: m, headers: { ...(this.tk ? { authorization: 'Bearer ' + this.tk } : {}), ...h }, body: b === undefined ? undefined : typeof b === 'string' ? b : JSON.stringify(b) })); }
+  async j(m, u, b) { const r = await this.f(m, u, b); return { c: r.status, ...(r.status === 204 ? {} : await r.json()) }; }
+  async login(id, pw) { const r = await this.j('POST', 'login', { id, pw }); if (r.token) this.tk = r.token; return r; }
   async st() { return (await this.j('GET', 'state')).state; }
   sync(...ops) { return this.j('POST', 'sync', { ops }); }
 }
 const root = new C, teach = new C, kid = new C, guest = new C; let cred, sid, sid2;
 
-test.before(boot); test.after(async () => { await halt(); fs.rmSync(dir, { recursive: true, force: true }); });
+test.before(async () => {
+  await pg.initialise(); await pg.start(); sql = postgres(`postgres://postgres:x@127.0.0.1:${PORT}/postgres`, { max: 1, prepare: false, onnotice() { } });
+  await sql.unsafe('create role anon; create role authenticated;'); for (const f of fs.readdirSync('supabase/migrations').sort()) if (!f.includes('kho_tep')) await sql.unsafe(fs.readFileSync('supabase/migrations/' + f, 'utf8'));
+  tmp = (await sql`select app.dat_lai_admin() p`)[0].p; boot();
+});
+test.after(async () => { await sql.end(); await pg.stop(); });
 
 test('đăng nhập và cấp tài khoản', async () => {
   assert.equal((await root.login('admin01', 'sai')).c, 401);
+  assert.equal((await root.login('admin01', tmp)).c, 200); assert.equal((await root.j('POST', 'accounts', { rows: [{ role: 'gv', name: 'x' }] })).c, 403, 'phải đổi mật khẩu tạm trước');
+  assert.equal((await root.j('POST', 'password', { nw: ADMIN })).c, 200);
   assert.equal((await root.login('admin01', ADMIN)).c, 200);
   const r = await root.j('POST', 'accounts', { must: false, rows: [{ role: 'hv', name: 'Em Một', lop: 'cb1' }, { role: 'hv', name: 'Em Hai', lop: 'sc1' }, { role: 'gv', name: 'Cô Hoa', lops: ['cb1'] }] });
   assert.equal(r.c, 200); cred = r.out;
@@ -64,19 +74,24 @@ test('học viên không thấy bài chưa duyệt, đáp án và dữ liệu b�
   assert.equal((await kid.st()).subs.e1[sid].score, 7);
 });
 test('tệp chỉ mở được khi có quyền', async () => {
-  const up = (c, b, t) => c.f('POST', '/api/files?name=a.png', b, { 'content-type': t });
-  assert.equal((await up(kid, new Uint8Array(9), 'image/svg+xml')).status, 415); assert.equal((await up(guest, new Uint8Array(9), 'image/png')).status, 401);
-  const { id } = await (await up(kid, new Uint8Array([1, 2, 3, 4]), 'image/png')).json(); await kid.sync({ t: 'prof', id: sid, v: { f: id } });
-  assert.equal((await teach.f('GET', '/api/files/' + id)).status, 200); assert.equal((await guest.f('GET', '/api/files/' + id)).status, 404);
-  const other = new C; await other.login(cred[1][0], cred[1][1]); assert.equal((await other.f('GET', '/api/files/' + id)).status, 404);
-  const r = await kid.f('GET', '/api/files/' + id, undefined, { range: 'bytes=1-2' }); assert.equal(r.status, 206); assert.deepEqual([...new Uint8Array(await r.arrayBuffer())], [2, 3]);
+  const up = (c, type, size = 9) => c.j('POST', 'files', { type, size, name: 'a.png' });
+  assert.equal((await up(kid, 'image/svg+xml')).c, 415); assert.equal((await up(guest, 'image/png')).c, 401); assert.equal((await up(kid, 'image/png', 51e6)).c, 413);
+  const { id } = await up(kid, 'image/png'); await kid.sync({ t: 'prof', id: sid, v: { f: id } });
+  assert.equal((await teach.j('GET', 'file?id=' + id)).url, 'https://kho/' + id); assert.equal((await guest.j('GET', 'file?id=' + id)).c, 404);
+  const other = new C; await other.login(cred[1][0], cred[1][1]); assert.equal((await other.j('GET', 'file?id=' + id)).c, 404);
 });
-test('chặn yêu cầu giả mạo, đường dẫn lạ và khoá prototype', async () => {
-  assert.equal((await fetch(U + '/api/sync', { method: 'POST', headers: { cookie: root.ck }, body: '{}' })).status, 403);
-  assert.equal((await root.f('POST', '/api/sync', { ops: [] }, { origin: 'https://xau.example' })).status, 403);
-  for (const x of ['/..%2fserver.js', '/%2e%2e/package.json', '/data/tntt.db']) assert.notEqual((await fetch(U + x)).status, 200);
+test('chỉ trang của giáo xứ gọi được từ trình duyệt; dữ liệu lạ bị từ chối', async () => {
+  assert.equal((await guest.f('GET', 'state', undefined, { origin: WEB })).headers.get('access-control-allow-origin'), WEB);
+  assert.equal((await guest.f('GET', 'state', undefined, { origin: 'https://xau.example' })).headers.get('access-control-allow-origin'), null);
   assert.equal((await root.sync({ t: 'map', c: 'prog', a: '__proto__', b: 'x', v: [1] }, { t: 'prof', id: '__proto__', v: { note: 'x' } })).denied, 2);
-  assert.equal((await root.f('POST', '/api/login', 'không phải json')).status, 400);
+  assert.equal((await root.f('POST', 'login', 'không phải json')).status, 400); assert.equal((await root.f('POST', 'login', 'null')).status, 400);
+  await assert.rejects(sql.begin(async t => { await t`set local role anon`; await t`select * from app.kv`; }));
+  await assert.rejects(sql.begin(async t => { await t`set local role anon`; await t`select app.dat_lai_admin()`; }));
+});
+test('nhiều người lưu cùng lúc không đè lên nhau', async () => {
+  const days = Array.from({ length: 20 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}|Sinh hoạt`), app2 = createApp({ sql, store, origins: [] }), t2 = new C; t2.tk = teach.tk; t2.f = (m, u, b) => app2(new Request('https://api/' + u, { method: m, headers: { authorization: 'Bearer ' + t2.tk }, body: b && JSON.stringify(b) }));
+  await Promise.all(days.map((d, i) => (i % 2 ? teach : t2).sync({ t: 'map', c: 'att', a: d, b: sid, v: 'co' }))); const s = await teach.st(); assert.equal(days.filter(d => s.att[d]?.[sid] === 'co').length, 20);
+  const v = (await teach.j('GET', 'state')).v; assert.equal((await teach.f('GET', `state?v=${v}&me=${cred[2][0]}`)).status, 204);
 });
 test('khoá tài khoản, cấp lại mật khẩu và bắt đổi mật khẩu', async () => {
   const r = await root.j('POST', 'reset', { ids: [cred[0][0]], must: true }); assert.equal((await kid.st()).acc.length, 0, 'phiên cũ phải hết hiệu lực');
@@ -87,9 +102,10 @@ test('khoá tài khoản, cấp lại mật khẩu và bắt đổi mật khẩu
 });
 test('sao lưu, khôi phục và khởi động lại', async () => {
   assert.equal((await teach.j('GET', 'backup')).c, 403); const kid2 = new C; assert.equal((await kid2.j('POST', 'restore', {})).c, 401);
-  const b = await root.j('GET', 'backup'); assert.equal(b.state.students.length, 2); assert.equal(Object.keys(b.files).length, 1);
+  const b = await root.j('GET', 'backup'); assert.equal(b.state.students.length, 2); assert.equal(b.files.length, 1);
   await root.sync({ t: 'del', c: 'students', id: sid }); assert.equal((await root.st()).students.length, 1);
   assert.equal((await teach.j('POST', 'restore', b)).c, 403); b.state.lessons.push({ id: '"><img>', title: 'xấu' }); assert.equal((await root.j('POST', 'restore', b)).c, 200);
   let s = await root.st(); assert.equal(s.students.length, 2); assert.equal(s.lessons.length, 1); assert.equal(s.att['2026-12-20|Giáo lý'][sid], 'co');
-  await halt(); await boot(); s = await root.st(); assert.equal(s.students.length, 2, 'dữ liệu còn sau khi khởi động lại');
+  boot(); s = await root.st(); assert.equal(s.students.length, 2, 'dữ liệu còn khi máy chủ khởi động lại');
+  assert.ok((await sql`select count(*)::int n from app.backups`)[0].n >= 1);
 });

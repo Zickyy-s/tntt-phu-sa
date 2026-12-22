@@ -2,70 +2,43 @@
 
 Trang giáo lý và sinh hoạt Thiếu Nhi Thánh Thể: bài giảng, bài tập, trò chơi, sự kiện, bảng tin, điểm danh, chấm điểm, báo cáo và quản lý tài khoản theo 16 lớp.
 
-> **GitHub chỉ giữ mã nguồn.** Trang có đăng nhập và dữ liệu chung nên phải chạy trên một máy chủ có Node.js. GitHub Pages không chạy được trang này.
+- **Giao diện** (`docs/`) chạy trên GitHub Pages: https://zickyy-s.github.io/tntt-phu-sa/
+- **Tài khoản và dữ liệu** nằm trên Supabase, dự án `tntt-phu-sa` tại Singapore.
 
-## Chạy thử trên máy tính
+Kho mã nguồn này công khai. Không đưa mật khẩu, khoá bí mật của Supabase hoặc tệp sao lưu lên đây.
 
-1. Cài [Node.js](https://nodejs.org) từ bản 22.13 trở lên.
-2. Mở cửa sổ dòng lệnh trong thư mục này rồi chạy:
+## Bật trang lần đầu
 
+1. Trên GitHub: **Settings > Pages**, mục **Branch** chọn `main` và thư mục `/docs`, bấm **Save**. Chờ khoảng một phút.
+2. Tạo mật khẩu cho `admin01`: mở dự án trên Supabase, vào **SQL Editor**, chạy
+
+   ```sql
+   select app.dat_lai_admin();
    ```
-   npm start
-   ```
 
-3. Lần đầu chạy, cửa sổ hiện **mật khẩu tạm của `admin01`**. Mở http://localhost:3000, đăng nhập và đặt mật khẩu mới.
-
-Không cần `npm install` vì trang không dùng thư viện ngoài.
-
-## Đưa lên máy chủ
-
-Máy chủ cần có Node.js hoặc Docker, **ổ đĩa lưu lâu dài** và **HTTPS**. Nhiều gói miễn phí xoá ổ đĩa mỗi khi khởi động lại, dùng những gói đó sẽ mất dữ liệu.
-
-```
-docker build -t tntt-phu-sa .
-docker run -d --name tntt --restart unless-stopped -p 127.0.0.1:3000:3000 -v tntt-data:/data -e TRUST_PROXY=1 tntt-phu-sa
-docker logs tntt
-```
-
-Lệnh cuối cho xem mật khẩu tạm của `admin01`. Đặt một máy chủ trung gian có HTTPS (Caddy, Nginx hoặc phần có sẵn của nhà cung cấp) phía trước cổng 3000.
-
-| Biến môi trường | Ý nghĩa | Mặc định |
-|---|---|---|
-| `PORT` | Cổng chạy trang | `3000` |
-| `DATA_DIR` | Thư mục chứa dữ liệu | `./data` |
-| `ADMIN_PASSWORD` | Mật khẩu `admin01` ở lần chạy đầu tiên. Bỏ trống thì trang tự tạo | trống |
-| `TRUST_PROXY` | Đặt `1` khi chạy sau máy chủ trung gian có HTTPS. Không đặt khi trang mở thẳng ra mạng | trống |
-| `COOKIE_SECURE` | Đặt `1` để chỉ cho đăng nhập qua HTTPS | trống |
-| `TZ` | Múi giờ | `Asia/Ho_Chi_Minh` |
-
-Không ghi mật khẩu vào mã nguồn hoặc đưa lên GitHub.
+   Kết quả là một mật khẩu tạm. Đăng nhập trên trang bằng `admin01` và đặt mật khẩu mới. Sau này quên mật khẩu `admin01` cũng làm như vậy.
 
 ## Chuyển dữ liệu từ bản chạy thử
 
 1. Ở bản chạy thử, đăng nhập `admin01`, vào **Quản lý > Cài đặt > Tải tệp sao lưu**.
-2. Ở trang mới, vào **Quản lý > Cài đặt > Chọn tệp sao lưu**.
+2. Ở trang này, vào **Quản lý > Cài đặt > Chọn tệp sao lưu**.
 
-Tài khoản cũ giữ nguyên mật khẩu. Riêng `admin01` dùng mật khẩu của trang mới.
+Các tài khoản cũ giữ nguyên mật khẩu, riêng `admin01` dùng mật khẩu của trang này.
 
-## Sao lưu
+## Giới hạn của gói miễn phí
 
-- Trang tự sao lưu cơ sở dữ liệu mỗi ngày vào `DATA_DIR/backups`, giữ 14 bản. Bản này không gồm hình, âm thanh và video.
-- Nên tải tệp sao lưu đầy đủ trong mục Cài đặt mỗi tuần và cất ở nơi khác. Tệp có thông tin cá nhân của các em, đừng đưa lên GitHub.
-
-## Quên mật khẩu admin01
-
-Dừng trang, chạy lệnh dưới đây rồi mở lại trang. Mật khẩu tạm mới sẽ hiện ra.
-
-```
-npm run dat-lai-admin
-```
-
-Với Docker: `docker stop tntt`, rồi `docker run --rm -v tntt-data:/data tntt-phu-sa node server.js dat-lai-admin`, rồi `docker start tntt`.
+- Tổng tệp đính kèm khoảng 1 GB, mỗi tệp tối đa 50 MB. Video nên đăng YouTube rồi dán liên kết.
+- Supabase tạm dừng dự án khi khoảng một tuần không có ai dùng. Vào Supabase bấm **Restore** để mở lại.
+- Trang tự giữ 7 bản sao dữ liệu gần nhất, nhưng vẫn nằm trong cùng dự án. Nên tải tệp sao lưu trong mục Cài đặt mỗi tuần và cất ở nơi khác.
 
 ## Cấu trúc
 
-- `server.js`: máy chủ, phân quyền, lưu dữ liệu bằng SQLite
-- `public/`: giao diện
-- `test/`: kiểm thử, chạy bằng `npm test`
+| Thư mục | Nội dung |
+|---|---|
+| `docs/` | Giao diện |
+| `supabase/functions/api/luat.js` | Luật phân quyền: ai xem, ai sửa được gì |
+| `supabase/functions/api/app.js` | Đăng nhập, đồng bộ, tài khoản, tệp, sao lưu |
+| `supabase/migrations/` | Bảng dữ liệu và kho tệp |
+| `test/` | Kiểm thử, chạy `npm install` rồi `npm test` |
 
-Phông chữ Baloo 2 và Be Vietnam Pro dùng giấy phép SIL Open Font License, xem trong `public/fonts`.
+Phông chữ Baloo 2 và Be Vietnam Pro dùng giấy phép SIL Open Font License, xem trong `docs/fonts`.
