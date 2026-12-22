@@ -16,3 +16,15 @@ test('báo đúng câu bị lỗi', () => {
   const r = parse('Câu 1: Một\nA. x\nB. y\nCâu 2: Hai\nA. x\nĐáp án: D'); assert.equal(r.bad.length, 2); assert.match(r.bad[0], /Câu 1.*chưa có đáp án đúng/); assert.match(r.bad[1], /Câu 2.*A và B.*D đang trống/);
   assert.equal(parse('  \n').out.length, 0);
 });
+
+const p1 = s.indexOf('const NG='), p2 = s.indexOf('const rim='), l1 = s.indexOf('const LOP='), l2 = s.indexOf('const ng=k', l1), h1 = s.indexOf('const plain='), h2 = s.indexOf('\nconst quick=', h1);
+const hv = new Function(s.slice(p1, p2) + s.slice(l1, l2) + "const full=s=>(s.saint?s.saint+' ':'')+s.name;" + s.slice(h1, h2) + ';return (t,d="",a=LOP.map(l=>l[0]),o=[])=>parseHV(t,d,a,o)')();
+test('danh sách học viên từ Excel và văn bản', () => {
+  const r = hv('STT\tTên thánh\tHọ và tên\tLớp\n1\tMaria\tNguyễn Thị An\tSơ Cấp 1\n2\t\tTrần Bình\tcb2\n3\tGiuse\tLê Văn\tCường\tKinh thánh 3'); assert.deepEqual(r.bad, []);
+  assert.deepEqual(r.rows, [{ saint: 'Maria', name: 'Nguyễn Thị An', lop: 'sc1' }, { saint: '', name: 'Trần Bình', lop: 'cb2' }, { saint: 'Giuse', name: 'Lê Văn Cường', lop: 'kt3' }]);
+  assert.deepEqual(hv('1. Anna, Lê Hoa, Tông Đồ Đội Trưởng\nPhạm Gia Huy').rows.length, 1); assert.deepEqual(hv('Anna, Lê Hoa\nPhạm Gia Huy', 'vd1').rows, [{ saint: 'Anna', name: 'Lê Hoa', lop: 'vd1' }, { saint: '', name: 'Phạm Gia Huy', lop: 'vd1' }]);
+});
+test('danh sách học viên: lớp sai, trùng tên, lớp không phụ trách', () => {
+  assert.match(hv('Anna, Lê Hoa, Sơ Cấp 9').bad[0], /Dòng 1: không có lớp "Sơ Cấp 9"/); assert.match(hv('Anna, Lê Hoa, SC1', '', ['cb1']).bad[0], /không phụ trách/);
+  const r = hv('Anna, Lê Hoa, SC1\nanna, lê hoa, Sơ Cấp 1\nMaria, An, SC1', '', ['sc1'], [{ saint: 'Maria', name: 'An', lop: 'sc1' }]); assert.equal(r.rows.length, 1); assert.equal(r.dup.length, 2);
+});

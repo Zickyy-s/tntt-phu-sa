@@ -24,13 +24,13 @@ export const arr = (v, f, n = 200) => Array.isArray(v) ? v.slice(0, n).filter(x 
 export const link = v => /^https:\/\/[^\s"'<>]+$/.test(v || '') ? str(v, 500) : '';
 export const Q = q => ({ q: str(q.q, 500), f: id(q.f), a: str(q.a), b: str(q.b), c: str(q.c), d: str(q.d), k: pick(q.k, ['a', 'b', 'c', 'd']) });
 export const pubs = p => { const o = {}; for (const l of ['', ...LK]) o[l] = !!p?.[l]; return o; };
-const tep = v => arr(v, y => ({ f: id(y.f) }), 5).filter(y => y.f); // tối đa 5 tệp đính kèm
+const tep = (v, n = 5) => arr(v, y => ({ f: id(y.f) }), n).filter(y => y.f); // giới hạn số tệp đính kèm
 export const CLEAN = {
   students: x => { const l = LK.includes(x.lop) ? x.lop : ''; return { saint: str(x.saint, 60), name: str(x.name, 100), lop: l, cls: l ? par(l) : '' }; },
   lessons: x => ({ title: str(x.title), cls: cls(x.cls), parts: arr(x.parts, p => ({ h: str(p.h), t: str(p.t, 20000), f: id(p.f), u: link(p.u) }), 60) }),
   tasks: x => ({ type: pick(x.type, ['quiz', 'essay']), title: str(x.title), cls: cls(x.cls), due: dt(x.due) || today(), desc: str(x.desc, 10000), fs: tep(x.fs), qs: arr(x.qs, Q), pubs: x.pubs ? pubs(x.pubs) : pubs(Object.fromEntries(['', ...LK].map(l => [l, !!x.pub]))) }),
   games: x => ({ type: pick(x.type, ['race', 'mem', 'word']), title: str(x.title), cls: cls(x.cls), sec: pick(x.sec, ['20', '10', '30', '60', '90']), mix: x.mix === '1' ? '1' : '', qs: arr(x.qs, Q), ps: arr(x.ps, p => ({ a: str(p.a), b: str(p.b) })) }),
-  events: x => ({ title: str(x.title), cls: cls(x.cls), date: dt(x.date) || today(), time: /^\d\d:\d\d$/.test(x.time) ? x.time : '', place: str(x.place), desc: str(x.desc, 5000) }),
+  events: x => ({ title: str(x.title), cls: cls(x.cls), date: dt(x.date) || today(), time: /^\d\d:\d\d$/.test(x.time) ? x.time : '', place: str(x.place), desc: str(x.desc, 5000), fs: tep(x.fs, 10) }),
   posts: x => ({ title: str(x.title), cat: pick(x.cat, ['Thông báo', 'Hoạt động', 'Kết quả', 'Suy niệm']), text: str(x.text, 10000), f: id(x.f), pin: x.pin === '1' ? '1' : '', date: dt(x.date) || today() }),
 };
 export const PROF = { f: id, dob: dt, bap: dt, com: dt, conf: dt, oVao: dt, oDoi: dt, oDu: dt, oHuynh: dt, oath: dt, saint: v => str(v, 60), name: v => str(v, 100), feast: v => str(v, 100), phone: v => str(v, 30), parent: v => str(v, 100), duty: v => str(v), addr: v => str(v), hobby: v => str(v, 500), note: v => str(v, 3000) };

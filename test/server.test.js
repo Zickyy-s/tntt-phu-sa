@@ -90,6 +90,12 @@ test('bài tự luận nộp nhiều tệp, giáo lý viên mở được', asyn
   const s = (await teach.st()).subs.e2[sid]; assert.equal(s.fs.length, 5); assert.equal((await teach.j('GET', 'file?id=' + ids[0])).c, 200); assert.equal((await teach.j('GET', 'file?id=' + ids[6])).c, 404);
   await teach.sync({ t: 'map', c: 'subs', a: 'e2', b: sid, v: { score: 8, note: '' } }); assert.equal((await teach.st()).subs.e2[sid].fs.length, 5, 'chấm điểm không làm mất tệp');
 });
+test('ảnh của sự kiện: khách xem được, lớp khác không sửa được', async () => {
+  const { id } = await root.j('POST', 'files', { type: 'image/jpeg', size: 9, name: 'trai.jpg' }); assert.equal((await guest.j('GET', 'file?id=' + id)).c, 404);
+  await root.sync({ t: 'set', c: 'events', id: 'ev1', v: { title: 'Trại', cls: '', date: '2030-01-01', time: '07:00', place: 'Sân', fs: [{ f: id }] } });
+  assert.equal((await guest.j('GET', 'file?id=' + id)).type, 'image/jpeg'); assert.equal((await teach.sync({ t: 'set', c: 'events', id: 'ev1', v: { title: 'x', cls: '' } })).denied, 1);
+  assert.equal((await teach.sync({ t: 'set', c: 'students', id: 'sm1', v: { name: 'Em Mới', lop: 'cb1' } }, { t: 'set', c: 'students', id: 'sm2', v: { name: 'Em Khác', lop: 'kt1' } })).denied, 1); await root.sync({ t: 'del', c: 'students', id: 'sm1' });
+});
 test('chỉ trang của giáo xứ gọi được từ trình duyệt; dữ liệu lạ bị từ chối', async () => {
   assert.equal((await guest.f('GET', 'state', undefined, { origin: WEB })).headers.get('access-control-allow-origin'), WEB);
   assert.equal((await guest.f('GET', 'state', undefined, { origin: 'https://xau.example' })).headers.get('access-control-allow-origin'), null);
@@ -112,7 +118,7 @@ test('khoá tài khoản, cấp lại mật khẩu và bắt đổi mật khẩu
 });
 test('sao lưu, khôi phục và khởi động lại', async () => {
   assert.equal((await teach.j('GET', 'backup')).c, 403); const kid2 = new C; assert.equal((await kid2.j('POST', 'restore', {})).c, 401);
-  const b = await root.j('GET', 'backup'); assert.equal(b.state.students.length, 2); assert.equal(b.files.length, 7);
+  const b = await root.j('GET', 'backup'); assert.equal(b.state.students.length, 2); assert.equal(b.files.length, 8);
   await root.sync({ t: 'del', c: 'students', id: sid }); assert.equal((await root.st()).students.length, 1);
   assert.equal((await teach.j('POST', 'restore', b)).c, 403); b.state.lessons.push({ id: '"><img>', title: 'xấu' }); assert.equal((await root.j('POST', 'restore', b)).c, 200);
   let s = await root.st(); assert.equal(s.students.length, 2); assert.equal(s.lessons.length, 1); assert.equal(s.att['2026-12-20|Giáo lý'][sid], 'co');
